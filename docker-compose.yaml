@@ -1,0 +1,100 @@
+version: '3.7'
+
+services:
+  patient-service-db:
+    image: postgres:latest
+    ports:
+      - "5000:5432"
+    environment:
+      POSTGRES_USER: admin_user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: db
+    volumes:
+      - type: bind
+        source: C:\\Users\\Stephen\\db_volumes\\patient-service-db
+        target: /var/lib/postgresql
+    networks:
+      - internal
+
+  patient-service:
+    image: patient-service:0.0.1-SNAPSHOT
+    networks:
+      - internal
+    environment:
+      SPRING_DATASOURCE_URL : jdbc:postgresql://patient-service-db:5432/db
+      SPRING_DATASOURCE_USERNAME : admin_user
+      SPRING_DATASOURCE_PASSWORD : password
+      SPRING_DATASOURCE_DRIVER-CLASS-NAME : org.postgresql.Driver
+      SPRING_JPA_HIBERNATE_DDL_AUTO : update
+      SPRING_SQL_INIT_MODE : always
+      BILLING_SERVICE_ADDRESS: billing-service
+      BILLING_SERVICE_GRPC_PORT: 9001
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+
+  billing-service:
+    image: billing-service:0.0.1-SNAPSHOT
+    ports:
+      - "4001:4001"
+      - "9001:9001"
+    networks:
+      - internal
+  analytics-service:
+    image: analytics-service:0.0.1-SNAPSHOT
+    ports:
+      - "4002:4002"
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    networks:
+      - internal
+  api-gateway:
+    image: api-gateway:0.0.1-SNAPSHOT
+    ports:
+      - "4004:4004"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:4005
+    networks:
+      - internal
+  kafka:
+    image: apache/kafka:latest
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9094
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: controller,broker
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    networks:
+      - internal
+  auth-service-db:
+    image: postgres:latest
+    ports:
+      - "5001:5432"
+    volumes:
+      - type: bind
+        source: C:\\Users\\Stephen\\db_volumes\\auth-service-db
+        target: /var/lib/postgresql
+    environment:
+      POSTGRES_USER: admin_user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: db
+    networks:
+      - internal
+  auth-service:
+    image: auth-service:0.0.1-SNAPSHOT
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-service-db:5432/db
+      SPRING_DATASOURCE_USERNAME: admin_user
+      SPRING_DATASOURCE_PASSWORD: password
+      SPRING_JPA_HIBERNATE_DDL_AUTO : update
+      SPRING_SQL_INIT_MODE: always
+    networks:
+      - internal
+      
+networks:
+  internal:
